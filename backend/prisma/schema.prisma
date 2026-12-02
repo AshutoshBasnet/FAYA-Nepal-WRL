@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum Role {
+  SUPER_ADMIN
+  PROGRAM_EDITOR
+  HR_STAFF
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+  ON_HOLD
+}
+
+enum PublicationCategory {
+  ANNUAL_REPORT
+  FINANCIAL_AUDIT
+  SOCIAL_AUDIT
+  CASE_STUDY
+  POLICY_BRIEF
+  NEWSLETTER
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  SHORTLISTED
+  REJECTED
+}
+
+// ============================================================================
+// Models
+// ============================================================================
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(150)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash")
+  role         Role     @default(PROGRAM_EDITOR)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  publications Publication[]
+  posts        Post[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Program {
+  id            String   @id @default(uuid()) @db.Uuid
+  title         String   @db.VarChar(200)
+  slug          String   @unique @db.VarChar(220)
+  summary       String?  @db.VarChar(500)
+  description   String   @db.Text
+  iconUrl       String?  @map("icon_url")
+  coverImageUrl String?  @map("cover_image_url")
+  displayOrder  Int      @default(0) @map("display_order")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  projects Project[]
+
+  @@index([isActive, displayOrder])
+  @@map("programs")
+}
+
+model Project {
+  id             String        @id @default(uuid()) @db.Uuid
+  programId      String        @map("program_id") @db.Uuid
+  title          String        @db.VarChar(255)
+  slug           String        @unique @db.VarChar(255)
+  summary        String?       @db.VarChar(600)
+  description    String        @db.Text
+  donorName      String        @map("donor_name") @db.VarChar(200)
+  budgetNPR      Decimal?      @map("budget_npr") @db.Decimal(14, 2)
+  targetDistrict String        @map("target_district") @db.VarChar(150)
+  status         ProjectStatus @default(PLANNING)
+  coverImageUrl  String?       @map("cover_image_url")
+  startDate      DateTime?     @map("start_date")
+  endDate        DateTime?     @map("end_date")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  program       Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  impactMetrics ImpactMetric[]
+
+  @@index([programId])
+  @@index([status])
+  @@index([targetDistrict])
+  @@index([status, startDate])
+  @@map("projects")
+}
+
+model ImpactMetric {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @map("project_id") @db.Uuid
+  metricTitle   String   @map("metric_title") @db.VarChar(200)
+  targetValue   Decimal  @map("target_value") @db.Decimal(14, 2)
+  achievedValue Decimal  @default(0) @map("achieved_value") @db.Decimal(14, 2)
+  unit          String   @db.VarChar(60)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("impact_metrics")
+}
+
+model Publication {
+  id            String              @id @default(uuid()) @db.Uuid
+  authorId      String              @map("author_id") @db.Uuid
+  title         String              @db.VarChar(255)
+  slug          String              @unique @db.VarChar(255)
+  description   String?             @db.Text
+  category      PublicationCategory
+  fileUrl       String              @map("file_url")
+  fileSizeBytes Int                 @map("file_size_bytes")
+  fiscalYear    String              @map("fiscal_year") @db.VarChar(20)
+  downloadCount Int                 @default(0) @map("download_count")
+  publishedAt   DateTime            @default(now()) @map("published_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([authorId])
+  @@index([category])
+  @@index([fiscalYear])
+  @@index([category, fiscalYear])
+  @@map("publications")
+}
+
+model Vacancy {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String   @db.VarChar(255)
+  slug         String   @unique @db.VarChar(255)
+  type         String   @db.VarChar(80)
+  location     String   @db.VarChar(150)
+  dutyStation  String   @map("duty_station") @db.VarChar(150)
+  description  String   @db.Text
+  requirements String   @db.Text
+  deadline     DateTime
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  applications Application[]
+
+  @@index([isActive, deadline])
+  @@index([type])
+  @@map("vacancies")
+}
+
+model Application {
+  id          String            @id @default(uuid()) @db.Uuid
+  vacancyId   String            @map("vacancy_id") @db.Uuid
+  fullName    String            @map("full_name") @db.VarChar(150)
+  email       String            @db.VarChar(255)
+  phone       String            @db.VarChar(30)
+  resumeUrl   String            @map("resume_url")
+  coverLetter String?           @map("cover_letter") @db.Text
+  status      ApplicationStatus @default(SUBMITTED)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  vacancy Vacancy @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+
+  @@index([vacancyId])
+  @@index([status])
+  @@index([vacancyId, status])
+  @@index([email])
+  @@map("applications")
+}
+
+model Post {
+  id            String    @id @default(uuid()) @db.Uuid
+  authorId      String    @map("author_id") @db.Uuid
+  title         String    @db.VarChar(255)
+  slug          String    @unique @db.VarChar(255)
+  excerpt       String?   @db.VarChar(500)
+  content       String    @db.Text
+  coverImageUrl String?   @map("cover_image_url")
+  isNotice      Boolean   @default(false) @map("is_notice")
+  isFlashAlert  Boolean   @default(false) @map("is_flash_alert")
+  isPublished   Boolean   @default(false) @map("is_published")
+  publishedAt   DateTime? @map("published_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([authorId])
+  @@index([isPublished, publishedAt])
+  @@index([isNotice])
+  @@index([isFlashAlert])
+  @@map("posts")
+}
+
+model ContactInquiry {
+  id         String   @id @default(uuid()) @db.Uuid
+  fullName   String   @map("full_name") @db.VarChar(150)
+  email      String   @db.VarChar(255)
+  phone      String?  @db.VarChar(30)
+  subject    String   @db.VarChar(255)
+  message    String   @db.Text
+  isResolved Boolean  @default(false) @map("is_resolved")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([isResolved, createdAt])
+  @@index([email])
+  @@map("contact_inquiries")
+}

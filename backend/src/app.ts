@@ -1,0 +1,109 @@
+import express, { NextFunction, Request, Response } from 'express';
+import cors from 'cors';
+import prisma from './config/db';
+import { ApiResponse } from './types/api.types';
+
+const app = express();
+
+const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+
+app.use(
+  cors({
+    origin: clientOrigin,
+    credentials: true,
+  })
+);
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+interface HealthCheckData {
+  status: 'UP' | 'DEGRADED';
+  database: 'CONNECTED' | 'DISCONNECTED';
+  environment: string;
+  uptimeSeconds: number;
+  timestamp: string;
+}
+
+/**
+ * Health check endpoint verifying API readiness and PostgreSQL connectivity.
+ */
+app.get('/api/v1/health', async (_req: Request, res: Response) => {
+  const basePayload = {
+    environment: process.env.NODE_ENV || 'development',
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  };
+
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+
+    const response: ApiResponse<HealthCheckData> = {
+      success: true,
+      data: {
+        status: 'UP',
+        database: 'CONNECTED',
+        ...basePayload,
+      },
+      error: null,
+    };
+
+    res.status(200).json(response);
+  } catch (error) {
+    console.error('[Health Check] PostgreSQL connection failed:', error);
+
+    const response: ApiResponse<HealthCheckData> = {
+      success: false,
+      data: {
+        status: 'DEGRADED',
+        database: 'DISCONNECTED',
+        ...basePayload,
+      },
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'API is running, but the PostgreSQL database is currently unreachable.',
+      },
+    };
+
+    res.status(503).json(response);
+  }
+});
+
+/**
+ * Fallback 404 handler for unmatched API routes.
+ */
+app.use((req: Request, res: Response) => {
+  const response: ApiResponse<null> = {
+    success: false,
+    data: null,
+    error: {
+      code: 'NOT_FOUND',
+      message: `Route ${req.method} ${req.originalUrl} not found`,
+    },
+  };
+
+  res.status(404).json(response);
+});
+
+/**
+ * Global error handler returning standardized JSON error envelopes.
+ */
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('[Unhandled Error]', err);
+
+  const response: ApiResponse<null> = {
+    success: false,
+    data: null,
+    error: {
+      code: 'INTERNAL_SERVER_ERROR',
+      message:
+        process.env.NODE_ENV === 'production'
+          ? 'An unexpected error occurred. Please try again later.'
+          : err.message || 'An unexpected error occurred.',
+    },
+  };
+
+  res.status(500).json(response);
+});
+
+export default app;

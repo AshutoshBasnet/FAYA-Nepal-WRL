@@ -1,12 +1,16 @@
 export type UserRole = 'SUPER_ADMIN' | 'PROGRAM_EDITOR' | 'HR_STAFF';
 
 export interface JwtUserPayload {
-  sub: string;
   userId: string;
   email: string;
   role: UserRole;
+  sub?: string;
   iat?: number;
   exp?: number;
+}
+
+export interface JwtRefreshPayload extends JwtUserPayload {
+  tokenType?: string;
 }
 
 export interface ApiErrorDetail {

@@ -2,8 +2,13 @@ import { User } from '@prisma/client';
 import prisma from '../../config/db';
 import { JwtUserPayload, UserRole } from '../../types/api.types';
 import { AppError } from '../../utils/AppError';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt';
-import { hashPassword, verifyPassword } from '../../utils/password';
+import {
+  JwtVerificationError,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../../utils/jwt.util';
+import { hashPassword, verifyPassword } from '../../utils/password.util';
 import { CreateUserInput, LoginInput } from './auth.schema';
 
 export interface PublicUser {
@@ -96,12 +101,15 @@ export async function refreshSession(refreshToken: string): Promise<RefreshResul
 
   try {
     decoded = verifyRefreshToken(refreshToken);
-  } catch {
-    throw new AppError(
-      'Refresh token is invalid or has expired.',
-      401,
-      'INVALID_REFRESH_TOKEN'
-    );
+  } catch (error) {
+    if (error instanceof JwtVerificationError) {
+      throw new AppError(
+        'Refresh token is invalid or has expired.',
+        401,
+        'INVALID_REFRESH_TOKEN'
+      );
+    }
+    throw error;
   }
 
   const user = await prisma.user.findUnique({

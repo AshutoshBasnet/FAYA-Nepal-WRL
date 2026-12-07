@@ -1,24 +1,28 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiResponse, UserRole } from '../types/api.types';
-import { verifyAccessToken } from '../utils/jwt';
+import { JwtVerificationError, verifyAccessToken } from '../utils/jwt.util';
 
 function sendAuthError(
   res: Response,
-  statusCode: number,
+  statusCode: 401 | 403,
   code: string,
   message: string
 ): void {
   const response: ApiResponse<null> = {
     success: false,
     data: null,
-    error: { code, message },
+    error: {
+      code,
+      message,
+    },
   };
+
   res.status(statusCode).json(response);
 }
 
 /**
- * Verifies the Bearer JWT access token from the Authorization header
- * and attaches the decoded payload to `req.user`.
+ * Express middleware that validates a Bearer JWT access token from the Authorization
+ * header and attaches the decoded JwtUserPayload to `req.user`.
  */
 export function authenticate(
   req: Request,
@@ -27,44 +31,56 @@ export function authenticate(
 ): void {
   const authHeader = req.headers.authorization;
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!authHeader || typeof authHeader !== 'string') {
     sendAuthError(
       res,
       401,
       'UNAUTHORIZED',
-      'Authentication required. Missing or malformed Bearer token.'
+      'Authorization header with Bearer token is required.'
     );
     return;
   }
 
-  const token = authHeader.slice('Bearer '.length).trim();
-
-  if (!token) {
-    sendAuthError(res, 401, 'UNAUTHORIZED', 'Authentication token is empty.');
+  const parts = authHeader.trim().split(/\s+/);
+  if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer' || !parts[1]) {
+    sendAuthError(
+      res,
+      401,
+      'INVALID_AUTH_HEADER',
+      'Authorization header must follow the format: Bearer <token>.'
+    );
     return;
   }
 
   try {
-    const decoded = verifyAccessToken(token);
-    req.user = decoded;
+    const payload = verifyAccessToken(parts[1]);
+    req.user = payload;
     next();
-  } catch {
-    sendAuthError(
-      res,
-      401,
-      'INVALID_TOKEN',
-      'Access token is invalid or has expired.'
-    );
+  } catch (error) {
+    if (error instanceof JwtVerificationError) {
+      sendAuthError(res, 401, error.code, error.message);
+      return;
+    }
+
+    next(error);
   }
 }
 
+export const requireAuth = authenticate;
+
 /**
- * Restricts route access to users holding one of the permitted RBAC roles.
+ * Role-Based Access Control (RBAC) middleware factory.
+ * Ensures the authenticated `req.user` holds one of the allowed FAYA Nepal CMS roles.
  */
 export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
-      sendAuthError(res, 401, 'UNAUTHORIZED', 'Authentication required.');
+      sendAuthError(
+        res,
+        401,
+        'UNAUTHORIZED',
+        'Authentication is required to access this resource.'
+      );
       return;
     }
 

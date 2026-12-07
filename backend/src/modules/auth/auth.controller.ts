@@ -5,7 +5,7 @@ import {
   clearRefreshTokenCookie,
   REFRESH_TOKEN_COOKIE_NAME,
   setRefreshTokenCookie,
-} from '../../utils/cookies';
+} from '../../utils/cookie.util';
 import { CreateUserInput, LoginInput } from './auth.schema';
 import * as authService from './auth.service';
 

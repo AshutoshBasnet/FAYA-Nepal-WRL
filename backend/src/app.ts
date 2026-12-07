@@ -1,5 +1,6 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import prisma from './config/db';
 import { ApiResponse } from './types/api.types';
 
@@ -7,13 +8,27 @@ const app = express();
 
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
 
+/**
+ * Cross-Origin & HttpOnly Cookie Behavior (Next.js :3000 <-> Express API :5000):
+ * - In browsers, cookies are scoped by host, scheme, and path (NOT port), so
+ *   http://localhost:3000 and http://localhost:5000 share the same site ("same-site").
+ * - Setting `credentials: true` with an explicit `origin` (never '*') allows the browser
+ *   to store `Set-Cookie` HttpOnly + SameSite=Strict refresh cookies from the API and
+ *   automatically attach them on subsequent requests to `/api/v1/auth`.
+ * - Frontend callers MUST opt into credentialed requests:
+ *     - fetch(url, { credentials: 'include' })
+ *     - axios.create({ baseURL: ..., withCredentials: true })
+ */
 app.use(
   cors({
     origin: clientOrigin,
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
+app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 

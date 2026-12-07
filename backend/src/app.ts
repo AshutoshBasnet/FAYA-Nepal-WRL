@@ -1,7 +1,10 @@
 import express, { NextFunction, Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import prisma from './config/db';
+import authRouter from './modules/auth/auth.routes';
 import { ApiResponse } from './types/api.types';
+import { AppError } from './utils/AppError';
 
 const app = express();
 
@@ -16,6 +19,7 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 interface HealthCheckData {
   status: 'UP' | 'DEGRADED';
@@ -70,6 +74,11 @@ app.get('/api/v1/health', async (_req: Request, res: Response) => {
 });
 
 /**
+ * Modular API v1 Routes
+ */
+app.use('/api/v1/auth', authRouter);
+
+/**
  * Fallback 404 handler for unmatched API routes.
  */
 app.use((req: Request, res: Response) => {
@@ -89,6 +98,35 @@ app.use((req: Request, res: Response) => {
  * Global error handler returning standardized JSON error envelopes.
  */
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof AppError) {
+    const response: ApiResponse<null> = {
+      success: false,
+      data: null,
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.details !== undefined ? { details: err.details } : {}),
+      },
+    };
+
+    res.status(err.statusCode).json(response);
+    return;
+  }
+
+  if (err instanceof SyntaxError && 'body' in err) {
+    const response: ApiResponse<null> = {
+      success: false,
+      data: null,
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Malformed JSON request body.',
+      },
+    };
+
+    res.status(400).json(response);
+    return;
+  }
+
   console.error('[Unhandled Error]', err);
 
   const response: ApiResponse<null> = {

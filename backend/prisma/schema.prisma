@@ -77,6 +77,7 @@ model Program {
 
   projects Project[]
 
+  @@index([slug])
   @@index([isActive, displayOrder])
   @@map("programs")
 }
@@ -101,9 +102,11 @@ model Project {
   program       Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
   impactMetrics ImpactMetric[]
 
+  @@index([slug])
   @@index([programId])
   @@index([status])
   @@index([targetDistrict])
+  @@index([status, targetDistrict])
   @@index([status, startDate])
   @@map("projects")
 }

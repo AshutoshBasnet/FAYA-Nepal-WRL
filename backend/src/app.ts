@@ -3,9 +3,12 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import prisma from './config/db';
 import authRouter from './modules/auth/auth.routes';
+import contactRouter from './modules/contacts/contact.routes';
+import noticeRouter from './modules/notices/notice.routes';
 import programRouter from './modules/programs/program.routes';
 import projectRouter from './modules/projects/project.routes';
 import publicationRouter from './modules/publications/publication.routes';
+import vacancyRouter from './modules/vacancies/vacancy.routes';
 import { ApiResponse } from './types/api.types';
 import { AppError } from './utils/AppError';
 
@@ -96,6 +99,9 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/programs', programRouter);
 app.use('/api/v1/projects', projectRouter);
 app.use('/api/v1/publications', publicationRouter);
+app.use('/api/v1/vacancies', vacancyRouter);
+app.use('/api/v1/contacts', contactRouter);
+app.use('/api/v1/notices', noticeRouter);
 
 /**
  * Fallback 404 handler for unmatched API routes.

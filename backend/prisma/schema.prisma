@@ -167,6 +167,7 @@ model Vacancy {
 
   applications Application[]
 
+  @@index([slug])
   @@index([isActive, deadline])
   @@index([type])
   @@map("vacancies")
@@ -214,6 +215,7 @@ model Post {
   @@index([isPublished, publishedAt])
   @@index([isNotice])
   @@index([isFlashAlert])
+  @@index([isNotice, isFlashAlert])
   @@map("posts")
 }
 
